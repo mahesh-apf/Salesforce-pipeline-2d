@@ -1,0 +1,52 @@
+{
+  "name": "catalyst-salesforce",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Salesforce DX project (API v68.0): LWC/Aura linting, Jest testing, Prettier formatting, Husky hooks, commitlint, and sfdx-git-delta CI/CD tooling",
+  "scripts": {
+    "lint": "eslint force-app/main/default/{aura,lwc}/**/*.js",
+    "lint:fix": "eslint force-app/main/default/{aura,lwc}/**/*.js --fix",
+    "test": "npm run test:unit",
+    "test:unit": "sfdx-lwc-jest",
+    "test:unit:watch": "sfdx-lwc-jest --watch",
+    "test:unit:debug": "sfdx-lwc-jest --debug",
+    "test:unit:coverage": "sfdx-lwc-jest --coverage",
+    "prettier": "prettier --write \"force-app/**/*.{cls,cmp,component,css,html,js,page,trigger,xml}\" \"*.{json,md,yml,yaml}\" \".github/**/*.{yml,yaml}\"",
+    "prettier:verify": "prettier --check \"force-app/**/*.{cls,cmp,component,css,html,js,page,trigger,xml}\" \"*.{json,md,yml,yaml}\" \".github/**/*.{yml,yaml}\"",
+    "prepare": "husky || true",
+    "precommit": "lint-staged"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.6.0",
+    "@commitlint/config-conventional": "^19.6.0",
+    "@eslint/js": "^9.29.0",
+    "@lwc/eslint-plugin-lwc": "^3.1.0",
+    "@prettier/plugin-xml": "^3.4.1",
+    "@salesforce/eslint-config-lwc": "^4.0.0",
+    "@salesforce/eslint-plugin-aura": "^3.0.0",
+    "@salesforce/eslint-plugin-lightning": "^2.0.0",
+    "@salesforce/sfdx-lwc-jest": "^7.0.2",
+    "eslint": "^9.29.0",
+    "eslint-plugin-import": "^2.31.0",
+    "eslint-plugin-jest": "^28.14.0",
+    "globals": "^15.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.1.2",
+    "prettier": "^3.5.3",
+    "prettier-plugin-apex": "^2.2.6"
+  },
+  "lint-staged": {
+    "force-app/**/*.{cls,cmp,component,css,html,js,page,trigger,xml}": [
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ],
+    "force-app/main/default/{aura,lwc}/**/*.js": [
+      "eslint"
+    ],
+    "force-app/main/default/lwc/**": [
+      "sfdx-lwc-jest -- --bail --findRelatedTests --passWithNoTests"
+    ]
+  }
+}

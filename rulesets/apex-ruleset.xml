@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Salesforce Apex Quality Ruleset"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>
+        Reusable PMD / Salesforce Code Analyzer ruleset for Salesforce DX orgs.
+        Focuses on security, bulkification, error handling, and Apex test quality.
+    </description>
+
+    <!-- Security Rules -->
+    <rule ref="category/apex/security.xml/ApexCRUDViolation" />
+    <rule ref="category/apex/security.xml/ApexSOQLInjection" />
+    <rule ref="category/apex/security.xml/ApexSharingViolations" />
+    <rule ref="category/apex/security.xml/ApexInsecureEndpoint" />
+    <rule ref="category/apex/security.xml/ApexBadCrypto" />
+    <rule ref="category/apex/security.xml/ApexSuggestUsingNamedCred" />
+
+    <!-- Performance & Bulkification Rules -->
+    <rule ref="category/apex/performance.xml/OperationWithLimitsInLoop" />
+    <rule ref="category/apex/performance.xml/AvoidDebugStatements" />
+    <rule ref="category/apex/errorprone.xml/AvoidDirectAccessTriggerMap" />
+
+    <!-- Best Practices & Test Quality -->
+    <rule ref="category/apex/bestpractices.xml/ApexUnitTestClassShouldHaveAsserts" />
+    <rule ref="category/apex/bestpractices.xml/ApexAssertionsShouldIncludeMessage" />
+    <rule ref="category/apex/bestpractices.xml/ApexUnitTestShouldNotUseSeeAllDataTrue" />
+    <rule ref="category/apex/bestpractices.xml/AvoidGlobalModifier" />
+    <rule ref="category/apex/bestpractices.xml/UnusedLocalVariable" />
+
+    <!-- Error-Prone Patterns -->
+    <rule ref="category/apex/errorprone.xml/AvoidHardcodingId" />
+    <rule ref="category/apex/errorprone.xml/EmptyCatchBlock" />
+    <rule ref="category/apex/errorprone.xml/EmptyIfStmt" />
+
+    <!-- Design Complexity -->
+    <rule ref="category/apex/design.xml/CognitiveComplexity">
+        <properties>
+            <property name="methodReportLevel" value="25" />
+        </properties>
+    </rule>
+</ruleset>

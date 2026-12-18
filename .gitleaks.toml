@@ -1,0 +1,41 @@
+# .gitleaks.toml — Secret & credential detection ruleset for Salesforce DX repositories.
+# Used locally by .husky/pre-commit and in CI/CD by pr-validate.yml.
+
+title = "Salesforce DX Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "salesforce-sfdx-auth-url"
+description = "Salesforce CLI SFDX Auth URL containing refresh token"
+regex = '''force://[a-zA-Z0-9._-]+::[a-zA-Z0-9._!-]+@[a-zA-Z0-9.-]+'''
+tags = ["salesforce", "auth-url", "critical"]
+
+[[rules]]
+id = "salesforce-session-id"
+description = "Hardcoded Salesforce Session ID"
+regex = '''00D[a-zA-Z0-9]{12,15}![a-zA-Z0-9._]{50,}'''
+tags = ["salesforce", "session-id", "critical"]
+
+[[rules]]
+id = "salesforce-cmdt-hardcoded-secret"
+description = "Hardcoded API key, password, or auth token inside Custom Metadata XML"
+regex = '''(?i)<field>(Auth_key|API_KEY|SECRET_KEY|Access_Key|Secret_Key|Password|Client_Secret|Private_Key)(__c)?</field>\s*<value[^>]*>[^<$]{8,}</value>'''
+paths = ['''force-app/.*/customMetadata/.*\.md-meta\.xml''']
+tags = ["salesforce", "custom-metadata", "secret"]
+
+[allowlist]
+description = "Allowlisted documentation examples, test placeholders, and ruleset configs"
+paths = [
+  '''^\.gitleaks\.toml$''',
+  '''^docs/''',
+  '''^README\.md$''',
+  '''^CLAUDE\.md$''',
+  '''^AGENTS\.md$'''
+]
+regexes = [
+  '''AKIA\.\.\.''',
+  '''00D000000000000''',
+  '''REPLACE_ME|DUMMY|PLACEHOLDER|EXAMPLE'''
+]

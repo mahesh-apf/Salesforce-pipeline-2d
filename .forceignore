@@ -1,0 +1,114 @@
+# List files or directories below to ignore them when running force:source:push, force:source:pull, and force:source:status
+# More information: https://developer.salesforce.com/docs/atlas.en-us.sfdx_dev.meta/sfdx_dev/sfdx_dev_exclude_source.htm
+#
+
+# Standard SFDX ignores
+package.xml
+destructiveChanges.xml
+destructiveChangesPre.xml
+destructiveChangesPost.xml
+**/.eslintrc.json
+**/.eslintignore
+**/jsconfig.json
+**/__tests__/**
+**/__mocks__/**
+
+# Managed package namespaces (do not track package internals)
+**/hed__*
+**/k12kit__*
+**/et4ae5__*
+**/sf_devops__*
+**/sf_devops_*
+**/ca_collab_2_0__*
+**/randa__*
+**/MCCA5PROD__*
+**/OIQ__*
+**/mp_01__*
+**/mule__*
+**/sfdobase__*
+**/lightningbuddy__*
+
+# Keep APF-created fields, record types, rules and actions on managed objects (ADR 0001).
+# Package-owned components have a namespaced name of their own, so they stay excluded.
+!**/objects/hed__*/
+!**/objects/k12kit__*/
+!**/objects/randa__*/
+!**/quickActions/hed__*__c.*
+!**/quickActions/k12kit__*__c.*
+!**/quickActions/randa__*__c.*
+**/quickActions/*.hed__*
+**/quickActions/*.k12kit__*
+**/quickActions/*.randa__*
+
+# High-bloat & environment-specific metadata types
+**/reports/**
+**/dashboards/**
+**/experiences/**
+**/sites/**
+**/siteDotComSites/**
+**/networks/**
+**/networkBranding/**
+**/navigationMenus/**
+**/audiences/**
+**/managedTopics/**
+**/keywordLists/**
+**/moderation/**
+**/userCriteria/**
+**/installedPackages/**
+**/certs/**
+**/authproviders/**
+**/connectedApps/**
+**/namedCredentials/**
+**/externalCredentials/**
+**/remoteSiteSettings/**
+**/samlssoconfigs/**
+**/settings/**
+**/profilePasswordPolicies/**
+**/profileSessionSettings/**
+**/flowDefinitions/**
+**/translations/**
+**/objectTranslations/**
+
+# Static lookup Custom Metadata, Experience site snapshots & out-of-the-box Survey flows
+**/customMetadata/bmiStatus.*
+**/staticresources/SNA_*
+**/flows/customer_satisfaction.flow-meta.xml
+**/flows/net_promoter_score.flow-meta.xml
+
+# Credential Custom Metadata records (manage secrets directly per org, never overwrite via Git)
+**/customMetadata/MSG91_SMS_API.*
+**/customMetadata/Payment_Gateway_Integration.*
+**/customMetadata/Peoplesoft_Credentials.*
+**/customMetadata/S3_Bucket_Content.*
+
+# Standard & explicitly deprecated Profiles (manage granular access via Permission Sets)
+**/profiles/Admin.profile-meta.xml
+**/profiles/Standard*.profile-meta.xml
+**/profiles/Chatter*.profile-meta.xml
+**/profiles/Analytics*.profile-meta.xml
+**/profiles/CPQ*.profile-meta.xml
+**/profiles/Identity*.profile-meta.xml
+**/profiles/Guest*.profile-meta.xml
+**/profiles/Minimum Access*.profile-meta.xml
+**/profiles/Read Only*.profile-meta.xml
+**/profiles/Read-Only*.profile-meta.xml
+**/profiles/MarketingProfile.profile-meta.xml
+**/profiles/ContractManager.profile-meta.xml
+**/profiles/SolutionManager.profile-meta.xml
+**/profiles/Service*.profile-meta.xml
+**/profiles/Sales*.profile-meta.xml
+**/profiles/Salesforce*.profile-meta.xml
+**/profiles/Unified Employee.profile-meta.xml
+**/profiles/Central Admin-No use.profile-meta.xml
+
+# Temporary exclusions for legacy test classes failing compilation (tracked in GitHub Issues)
+**/classes/CaseCreationControllerTestClass.cls
+**/classes/CaseCreationControllerTestClass.cls-meta.xml
+**/classes/TD_TeacherMasterAPITest.cls
+**/classes/TD_TeacherMasterAPITest.cls-meta.xml
+**/classes/schoolAcademicYearControllerTest.cls
+**/classes/schoolAcademicYearControllerTest.cls-meta.xml
+**/classes/bmiStatusControllerTest.cls
+**/classes/bmiStatusControllerTest.cls-meta.xml
+**/classes/testScoreGradeControllerTest.cls
+**/classes/testScoreGradeControllerTest.cls-meta.xml

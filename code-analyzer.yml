@@ -1,0 +1,38 @@
+# code-analyzer.yml — Salesforce Code Analyzer v5 configuration.
+# Registers the custom Apex PMD XML ruleset and tunes rule severities/tags for CI quality gates.
+
+engines:
+  pmd:
+    # Point to your custom Apex PMD XML ruleset (keep path aligned with your repo folder)
+    custom_rulesets:
+      - ./rulesets/apex-ruleset.xml
+
+rules:
+  pmd:
+    # Elevate critical security & governor-limit violations to High (blocks PRs when QUALITY_ENFORCE=true)
+    ApexCRUDViolation:
+      severity: High
+    ApexSOQLInjection:
+      severity: High
+    ApexSharingViolations:
+      severity: High
+    ApexInsecureEndpoint:
+      severity: High
+    ApexBadCrypto:
+      severity: High
+    OperationWithLimitsInLoop:
+      severity: High
+    AvoidHardcodingId:
+      severity: High
+    ApexUnitTestShouldNotUseSeeAllDataTrue:
+      severity: High
+    ApexUnitTestClassShouldHaveAsserts:
+      severity: High
+
+    # Keep style/maintainability rules as Moderate warnings so legacy cleanup doesn't block urgent fixes
+    AvoidDebugStatements:
+      severity: Moderate
+    ApexAssertionsShouldIncludeMessage:
+      severity: Moderate
+    CognitiveComplexity:
+      severity: Moderate

@@ -1,0 +1,72 @@
+# This file is used for Git repositories to specify intentionally untracked files that Git should ignore. 
+# If you are not using git, you can delete this file. For more information see: https://git-scm.com/docs/gitignore
+# For useful gitignore templates see: https://github.com/github/gitignore
+
+# Salesforce cache
+.sf/
+.sfdx/
+.localdevserver/
+deploy-options.json
+
+# LWC VSCode autocomplete
+**/lwc/jsconfig.json
+
+# LWC Jest coverage reports
+coverage/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Dependency directories
+node_modules/
+
+# ApexPMD cache
+.pmdCache
+
+# Eslint cache
+.eslintcache
+
+# MacOS system files
+.DS_Store
+
+# Windows system files
+Thumbs.db
+ehthumbs.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+
+# Local environment variables, auth URLs, and credentials
+.env
+.env.*
+*auth*.txt
+*auth*.json
+*.key
+*.pem
+server.key
+
+# Python Salesforce Functions
+**/__pycache__/
+**/.venv/
+**/venv/
+
+# Temporary manifest splits & org auth files
+temp-manifests/
+*.auth.json
+sfdx-auth-url.txt
+
+# Salesforce Analyzer results & Temporary Scan Outputs
+sca-results.csv
+sfca_results.json
+scan-results*
+code-analyzer-results.*
+.claude/settings.local.json
+scripts/data/*.csv
+**/customMetadata/MSG91_SMS_API.*
+**/customMetadata/Payment_Gateway_Integration.*
+**/customMetadata/Peoplesoft_Credentials.*
+**/customMetadata/S3_Bucket_Content.*
+temp-prod/

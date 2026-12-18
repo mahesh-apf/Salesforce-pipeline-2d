@@ -1,0 +1,18 @@
+name: Deploy to UAT (Practice for the pilot)
+
+on:
+  push:
+    branches: [uat]
+    paths: ["force-app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/uat'
+    uses: ./.github/workflows/_deploy-sandbox.yml
+    with:
+      environment: uat
+    secrets: inherit

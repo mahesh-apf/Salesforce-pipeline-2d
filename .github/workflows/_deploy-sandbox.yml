@@ -1,0 +1,49 @@
+name: Deploy to sandbox (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment: { required: true, type: string }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      TAG: deployed/${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Require the last-deployed marker
+        run: |
+          git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || {
+            echo "::error::Tag $TAG is missing. Create it on the commit the org already matches."; exit 1; }
+      - uses: ./.github/actions/setup-sf
+        with:
+          client-id: ${{ secrets.SF_CLIENT_ID }}
+          username: ${{ secrets.SF_USERNAME }}
+          jwt-key: ${{ secrets.SF_JWT_PRIVATE_KEY }}
+          instance-url: ${{ vars.SF_INSTANCE_URL }}
+      - id: delta
+        run: bash .github/scripts/delta.sh "refs/tags/$TAG" HEAD
+      - if: steps.delta.outputs.has_changes == 'true'
+        env:
+          TEST_LEVEL: ${{ vars.SF_TEST_LEVEL || 'RunLocalTests' }}
+        run: bash .github/scripts/deploy.sh start --ignore-conflicts
+      - name: Move the marker after success
+        run: |
+          git tag -f "$TAG" HEAD
+          git push -f origin "refs/tags/$TAG"
+      # Runs after the marker moves: the deploy itself succeeded, so the marker is right.
+      # A red run here means a FlowTest failed (or, with QUALITY_ENFORCE=true, is missing or under-covered).
+      - name: Flow tests and flow coverage
+        if: steps.delta.outputs.has_changes == 'true'
+        env:
+          ENFORCE: ${{ vars.QUALITY_ENFORCE }}
+          MIN_FLOW_COVERAGE: ${{ vars.MIN_FLOW_COVERAGE || '75' }}
+        run: bash .github/scripts/flow-checks.sh

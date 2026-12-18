@@ -1,0 +1,88 @@
+name: Deploy to Production (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        type: choice
+        options: [validate, quick-deploy]
+        required: true
+      job_id:
+        description: Validation job ID (quick-deploy only)
+        required: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  production:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Named deployers only
+        env:
+          ALLOWED: ${{ vars.PROD_DEPLOYERS }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          case " $ALLOWED " in
+            *" $ACTOR "*) echo "$ACTOR is allowed." ;;
+            *) echo "::error::$ACTOR is not in PROD_DEPLOYERS."; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup-sf
+        with:
+          client-id: ${{ secrets.SF_CLIENT_ID }}
+          username: ${{ secrets.SF_USERNAME }}
+          jwt-key: ${{ secrets.SF_JWT_PRIVATE_KEY }}
+          instance-url: ${{ vars.SF_INSTANCE_URL }}
+
+      - id: delta
+        if: inputs.step == 'validate'
+        run: bash .github/scripts/delta.sh refs/tags/deployed/production HEAD
+      - name: Validate against Production
+        if: inputs.step == 'validate' && steps.delta.outputs.has_changes == 'true'
+        env:
+          TEST_LEVEL: ${{ vars.SF_TEST_LEVEL || 'RunLocalTests' }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/deploy.sh validate --json | tee "$RUNNER_TEMP/validate.json"
+          id=$(jq -er '.result.id' "$RUNNER_TEMP/validate.json")
+          git tag -f "validated/$id" HEAD
+          git push -f origin "refs/tags/validated/$id"
+          echo "Validated $GITHUB_SHA. Quick-deploy with job ID: $id" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Work out the Flows in this release
+        if: inputs.step == 'quick-deploy'
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          [[ "$JOB_ID" =~ ^0Af[A-Za-z0-9]{12,15}$ ]] || exit 0   # the next step reports a bad ID
+          sha=$(git rev-parse -q --verify "refs/tags/validated/$JOB_ID^{commit}") || exit 0
+          bash .github/scripts/delta.sh refs/tags/deployed/production "$sha"
+
+      - name: Quick-deploy the validated package
+        if: inputs.step == 'quick-deploy'
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          [[ "$JOB_ID" =~ ^0Af[A-Za-z0-9]{12,15}$ ]] || { echo "::error::Enter a valid job ID."; exit 1; }
+          sha=$(git rev-parse -q --verify "refs/tags/validated/$JOB_ID^{commit}") || {
+            echo "::error::That job ID was not validated by this workflow."; exit 1; }
+          sf project deploy quick --job-id "$JOB_ID" --target-org target --wait 120
+          git tag -f deployed/production "$sha"
+          git push -f origin refs/tags/deployed/production
+
+      - name: Flow tests and flow coverage
+        if: inputs.step == 'quick-deploy'
+        env:
+          ENFORCE: ${{ vars.QUALITY_ENFORCE }}
+          MIN_FLOW_COVERAGE: ${{ vars.MIN_FLOW_COVERAGE || '75' }}
+        run: bash .github/scripts/flow-checks.sh
