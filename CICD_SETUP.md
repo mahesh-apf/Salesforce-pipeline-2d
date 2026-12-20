@@ -53,7 +53,8 @@ Per environment: secrets `SF_CLIENT_ID` (the External Client App consumer key), 
 
 - Use a **separate key pair and External Client App for Production**. A shared key would let anyone who obtains the sandbox secret log in to Production.
 - `production` also needs variable `PROD_DEPLOYERS`: GitHub usernames separated by spaces.
-- Repo variable `QUALITY_ENFORCE`: leave unset for the pilot (these report only); set `true` to make them block: Prettier, High analyzer findings, a changed LWC without a Jest test, a changed Flow without a FlowTest, a changed Flow with an element that has no fault path, Jest line coverage under 75%, and (after a deploy) a Flow with no FlowTest or under the flow coverage minimum. ESLint, Gitleaks, commitlint and a FlowTest that fails always block.
+- Repo variable `QUALITY_ENFORCE`: leave unset for the pilot (these report only); set `true` to make them block: Prettier, High analyzer findings, a changed LWC without a Jest test, a changed Flow without a FlowTest, a changed Flow with an element that has no fault path, Jest line coverage under 75%. ESLint, Gitleaks and commitlint always block. After a deploy, flow checks never block (see section F): a failing FlowTest turns that step red only when this is `true`.
+- Optional repo variable `FLOW_ENFORCE`: its own switch for the three Flow checks (changed Flow has a FlowTest, changed Flow has fault paths, and a failing FlowTest after a deploy). Unset it follows `QUALITY_ENFORCE`. Set `false` to keep Flow checks report-only while everything else blocks, or `true` to block on Flows only. Flow coverage never blocks.
 - Optional repo variable `MIN_FLOW_COVERAGE` (default `75`): minimum flow element coverage in percent.
 - Branch protection on `develop`, `uat`, `main`: require a PR and the check **Final PR Quality Gate**.
 - On `main` also require code-owner review. In `.github/CODEOWNERS`, replace the current single team with an ICT-only team:
@@ -73,17 +74,37 @@ Per environment: secrets `SF_CLIENT_ID` (the External Client App consumer key), 
 
 ## F. Test checks
 
-| Check                                                                                                                                  | Where                                                        | Needs the org | Script                   |
-| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------- | ------------------------ |
-| Changed LWC has a Jest test; changed Flow has a FlowTest file                                                                          | PR, job "Formatting, ESLint & Jest"                          | No            | `check-tests-present.sh` |
-| Changed Flow: every Get/Create/Update/Delete Records, Action and Apex plug-in element has a fault path (before-save flows are skipped) | same job                                                     | No            | `check-flow-faults.py`   |
-| Jest line coverage 75% (only when `QUALITY_ENFORCE=true`)                                                                              | same job                                                     | No            | in `pr-validate.yml`     |
-| FlowTests run, then flow element coverage against `MIN_FLOW_COVERAGE`                                                                  | After the deploy in SIT, UAT and the Production quick-deploy | Yes           | `flow-checks.sh`         |
+| Check                                                                                                                                   | Where                                                        | Needs the org | Script                   |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------- | ------------------------ |
+| Changed LWC has a Jest test (`QUALITY_ENFORCE`); changed Flow has a FlowTest file (`FLOW_ENFORCE`)                                      | PR, job "Formatting, ESLint & Jest"                          | No            | `check-tests-present.sh` |
+| Changed Flow: every Get/Create/Update/Delete Records, Action and Apex plug-in element has a fault path (before-save flows are skipped)  | same job                                                     | No            | `check-flow-faults.py`   |
+| Jest line coverage 75% (only when `QUALITY_ENFORCE=true`)                                                                               | same job                                                     | No            | in `pr-validate.yml`     |
+| FlowTests run, then flow element coverage against `MIN_FLOW_COVERAGE` (elements reached only through a fault connector are not counted) | After the deploy in SIT, UAT and the Production quick-deploy | Yes           | `flow-checks.sh`         |
 
-Flow tests cannot run on a PR: the new flow and its tests are not in the org until the merge deploys them. So that check runs after each deploy. A red run there does not undo the deploy; fix forward by PR.
+Flow tests cannot run on a PR: the new flow and its tests are not in the org until the merge deploys them. So that check runs after each deploy. The deploy has already succeeded when they run, so a missing FlowTest or low coverage is only a warning (a missing FlowTest is blocked before the merge by the PR check when `QUALITY_ENFORCE=true`). A failing FlowTest is a warning too, and turns that step red only when `FLOW_ENFORCE` (else `QUALITY_ENFORCE`) is `true`. Either way the deploy step stays green and the step is named "after the deploy". Fix forward by PR.
 A FlowTest file must be committed with the flow it tests. Flow coverage is read from the Tooling API (`FlowTestCoverage`, `FlowElementTestCoverage`).
+
+## G. Certificate expiry check
+
+`cert-expiry.yml` runs every Monday (and on demand) and fails when a JWT certificate expires within 30 days or has expired.
+GitHub cannot read a certificate's expiry from a private-key secret, so register the PUBLIC certificate of each org as a repo variable (never the key):
+
+    gh variable set SF_JWT_CERT_SIT        < ~/sf-jwt/sit.crt
+    gh variable set SF_JWT_CERT_UAT        < ~/sf-jwt/uat.crt
+    gh variable set SF_JWT_CERT_PRODUCTION < ~/sf-jwt/production.crt
+
+Optional repo variable `CERT_WARN_DAYS` (default 30). A failed scheduled run emails the person who last changed the schedule, and a variable that is not set only produces a warning.
+Scheduled workflows run on the default branch only, and GitHub pauses them in a public repo after 60 days without repo activity.
+On renewal: new key pair and certificate, upload the certificate to the External Client App, update `SF_JWT_PRIVATE_KEY` and the matching `SF_JWT_CERT_*` variable.
+
+## H. Reports and monitoring
+
+- **Run summary.** Every job writes a results table to the run page (Actions, open the run, Summary): what passed, what is report-only, what blocks. Code Analyzer adds a findings table, Jest adds coverage totals, deploys add "N components deployed", flow checks add a per-flow table. No download is needed to read them.
+- **Artifacts, kept 14 days.** `code-analyzer-report` (one HTML file, opens in any browser) and `jest-coverage` (zip of the HTML coverage report; open `lcov-report/index.html`). Artifacts need repo access to download, so for a reviewer without it, copy the summary tables.
+- **`pipeline-alert.yml`.** After every SIT, UAT and Production deployment and every certificate check it comments on the merged PR (for SIT and UAT) and, on failure, opens one `pipeline-failure` issue per workflow and branch, updates it on a repeat failure, and closes it when a later run succeeds. Merging a PR only means the branch changed; the deployment starts afterwards, so this is where its result is reported. It needs Issues enabled on the repo and only fires once the file is on the default branch (`main`).
+- Notifications: turn on "Actions" notifications (Settings, Notifications) for the people who own the pipeline, and watch the repo for issues. Posting to Teams or Slack is a later step.
 
 ## Tested / not tested
 
-Tested: workflow syntax (actionlint, shellcheck), delta script with a Profile, permission set and deletion, ruleset loading (18 rules), scan gate, install, commitlint, Jest with no tests, Jest with the 75% threshold (pass and fail), `.forceignore` against every component in your four manifests, Gitleaks rules with fake secrets, the test-presence and fault-path scripts on a bad and a fixed change, and `flow-checks.sh` against a mock `sf` (pass, fail, under-coverage, no tests, no flows).
-Not tested: anything against a Salesforce org or on GitHub runners, JWT login, a scan of the real repo history, and the real output of `sf flow run test`, the Tooling API flow coverage objects and a FlowTest XML (the script's flow commands follow a pipeline your developer tested).
+Tested: job summary scripts, Jest coverage reporters and summary, Code Analyzer with two output files (JSON and HTML) and its summary, fault-aware flow coverage, certificate expiry script with real certificates (valid, 20 days, expired, unreadable, unset), workflow syntax (actionlint, shellcheck), delta script with a Profile, permission set and deletion, ruleset loading (18 rules), scan gate, install, commitlint, Jest with no tests, Jest with the 75% threshold (pass and fail), `.forceignore` against every component in your four manifests, Gitleaks rules with fake secrets, the test-presence and fault-path scripts on a bad and a fixed change, and `flow-checks.sh` against a mock `sf` (pass, fail, under-coverage, no tests, no flows).
+Not tested: anything against a Salesforce org or on GitHub runners (including `pipeline-alert.yml`, which can only run on GitHub, and the artifact uploads), JWT login, a scan of the real repo history, and the real output of `sf flow run test`, the Tooling API flow coverage objects and a FlowTest XML (the script's flow commands follow a pipeline your developer tested).
