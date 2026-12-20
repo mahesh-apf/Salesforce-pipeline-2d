@@ -17,7 +17,7 @@ jobs:
     env:
       TAG: deployed/${{ inputs.environment }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
       - name: Require the last-deployed marker
         run: |
@@ -31,7 +31,8 @@ jobs:
           instance-url: ${{ vars.SF_INSTANCE_URL }}
       - id: delta
         run: bash .github/scripts/delta.sh "refs/tags/$TAG" HEAD
-      - if: steps.delta.outputs.has_changes == 'true'
+      - name: Deploy to the org
+        if: steps.delta.outputs.has_changes == 'true'
         env:
           TEST_LEVEL: ${{ vars.SF_TEST_LEVEL || 'RunLocalTests' }}
         run: bash .github/scripts/deploy.sh start --ignore-conflicts
@@ -39,11 +40,21 @@ jobs:
         run: |
           git tag -f "$TAG" HEAD
           git push -f origin "refs/tags/$TAG"
+          {
+            echo "### Deployed to ${{ inputs.environment }}"; echo
+            if [ "${{ steps.delta.outputs.has_changes }}" = true ]; then
+              echo "✅ Commit \`${GITHUB_SHA::7}\` is in the org: $(grep -c '<members>' delta/package/package.xml) components deployed with ${{ vars.SF_TEST_LEVEL || 'RunLocalTests' }}."
+            else
+              echo "Nothing to deploy: no Salesforce metadata changed since the last deployment. The marker moved to \`${GITHUB_SHA::7}\`."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
       # Runs after the marker moves: the deploy itself succeeded, so the marker is right.
-      # A red run here means a FlowTest failed (or, with QUALITY_ENFORCE=true, is missing or under-covered).
-      - name: Flow tests and flow coverage
+      # The deployment is finished, so a problem here is reported as a warning. It turns this
+      # step red only for a failing FlowTest when FLOW_ENFORCE (else QUALITY_ENFORCE) is true.
+      - name: Flow tests and flow coverage (after the deploy)
         if: steps.delta.outputs.has_changes == 'true'
         env:
-          ENFORCE: ${{ vars.QUALITY_ENFORCE }}
+          ENFORCE: ${{ vars.FLOW_ENFORCE || vars.QUALITY_ENFORCE }}
           MIN_FLOW_COVERAGE: ${{ vars.MIN_FLOW_COVERAGE || '75' }}
         run: bash .github/scripts/flow-checks.sh

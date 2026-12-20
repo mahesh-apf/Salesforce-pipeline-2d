@@ -1,0 +1,12 @@
+<template>
+  <lightning-card title="Account tier" icon-name="standard:account">
+    <div class="slds-p-horizontal_medium">
+      <template lwc:if={tier}>
+        <span class={badgeClass}>{tier}</span>
+      </template>
+      <template lwc:else>
+        <span class="slds-text-color_weak">No tier assigned</span>
+      </template>
+    </div>
+  </lightning-card>
+</template>

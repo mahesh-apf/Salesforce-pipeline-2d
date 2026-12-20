@@ -33,7 +33,7 @@ jobs:
             *" $ACTOR "*) echo "$ACTOR is allowed." ;;
             *) echo "::error::$ACTOR is not in PROD_DEPLOYERS."; exit 1 ;;
           esac
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup-sf
         with:
@@ -79,10 +79,11 @@ jobs:
           sf project deploy quick --job-id "$JOB_ID" --target-org target --wait 120
           git tag -f deployed/production "$sha"
           git push -f origin refs/tags/deployed/production
+          echo "### Deployed to Production"$'\n\n'"✅ Commit \`${sha::7}\` is live (quick-deploy of validated job $JOB_ID)." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Flow tests and flow coverage
+      - name: Flow tests and flow coverage (after the deploy)
         if: inputs.step == 'quick-deploy'
         env:
-          ENFORCE: ${{ vars.QUALITY_ENFORCE }}
+          ENFORCE: ${{ vars.FLOW_ENFORCE || vars.QUALITY_ENFORCE }}
           MIN_FLOW_COVERAGE: ${{ vars.MIN_FLOW_COVERAGE || '75' }}
         run: bash .github/scripts/flow-checks.sh
