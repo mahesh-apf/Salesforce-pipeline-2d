@@ -5,10 +5,15 @@
         <enabled>true</enabled>
     </classAccesses>
     <description
-  >Read access to the Account Tier field and its Apex service.</description>
+  >Read access to the Account Tier field and its Apex service, and the Annual Revenue field the tier is calculated from.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Account.Account_Tier__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.AnnualRevenue</field>
         <readable>true</readable>
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
