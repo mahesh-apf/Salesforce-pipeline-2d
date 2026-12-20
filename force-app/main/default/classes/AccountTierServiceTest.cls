@@ -1,5 +1,53 @@
 @IsTest
 private class AccountTierServiceTest {
+  private static final String TEST_USERNAME_PREFIX = 'acct.tier.test.';
+
+  @TestSetup
+  static void setupTestUser() {
+    Profile standardProfile = [
+      SELECT Id
+      FROM Profile
+      WHERE Name = 'Standard User'
+      LIMIT 1
+    ];
+
+    User testUser = new User(
+      Alias = 'ttier',
+      Email = 'acct.tier.test@example.com',
+      EmailEncodingKey = 'UTF-8',
+      LastName = 'TierTestUser',
+      LanguageLocaleKey = 'en_US',
+      LocaleSidKey = 'en_US',
+      ProfileId = standardProfile.Id,
+      TimeZoneSidKey = 'America/Los_Angeles',
+      Username = TEST_USERNAME_PREFIX +
+        System.currentTimeMillis() +
+        '@example.com'
+    );
+    insert testUser;
+
+    PermissionSet ps = [
+      SELECT Id
+      FROM PermissionSet
+      WHERE Name = 'Account_Tier_Access'
+      LIMIT 1
+    ];
+
+    insert new PermissionSetAssignment(
+      AssigneeId = testUser.Id,
+      PermissionSetId = ps.Id
+    );
+  }
+
+  private static User getTestUser() {
+    return [
+      SELECT Id
+      FROM User
+      WHERE Username LIKE :TEST_USERNAME_PREFIX + '%'
+      LIMIT 1
+    ];
+  }
+
   @IsTest
   static void tierForCoversEveryBand() {
     Assert.areEqual(
@@ -26,72 +74,53 @@ private class AccountTierServiceTest {
 
   @IsTest
   static void bulkInsertSetsTierWithoutHittingLimits() {
-    List<Account> accounts = new List<Account>();
-    for (Integer i = 0; i < 200; i++) {
-      accounts.add(
-        new Account(
-          Name = 'Bulk ' + i,
-          AnnualRevenue = i < 100 ? 500000 : 20000000
-        )
-      );
+    User testUser = getTestUser();
+
+    System.runAs(testUser) {
+      List<Account> accounts = new List<Account>();
+      for (Integer i = 0; i < 200; i++) {
+        accounts.add(
+          new Account(
+            Name = 'Bulk ' + i,
+            AnnualRevenue = i < 100 ? 500000 : 20000000
+          )
+        );
+      }
+
+      Test.startTest();
+      insert accounts;
+      Test.stopTest();
+
+      Integer platinum = [
+        SELECT COUNT()
+        FROM Account
+        WHERE Name LIKE 'Bulk %' AND Account_Tier__c = 'Platinum'
+      ];
+      Assert.areEqual(100, platinum, 'Half of the accounts are Platinum');
     }
-
-    Test.startTest();
-    insert accounts;
-    Test.stopTest();
-
-    Integer platinum = [
-      SELECT COUNT()
-      FROM Account
-      WHERE Name LIKE 'Bulk %' AND Account_Tier__c = 'Platinum'
-    ];
-    Assert.areEqual(100, platinum, 'Half of the accounts are Platinum');
   }
 
   @IsTest
   static void changingRevenueUpdatesTier() {
-    Account acc = new Account(Name = 'Tier change', AnnualRevenue = 500000);
-    insert acc;
+    User testUser = getTestUser();
 
-    acc.AnnualRevenue = 2000000;
-    update acc;
+    System.runAs(testUser) {
+      Account acc = new Account(Name = 'Tier change', AnnualRevenue = 500000);
+      insert acc;
 
-    acc = [SELECT Account_Tier__c FROM Account WHERE Id = :acc.Id];
-    Assert.areEqual('Gold', acc.Account_Tier__c, 'Revenue moved to Gold');
+      acc.AnnualRevenue = 2000000;
+      update acc;
+
+      acc = [SELECT Account_Tier__c FROM Account WHERE Id = :acc.Id];
+      Assert.areEqual('Gold', acc.Account_Tier__c, 'Revenue moved to Gold');
+    }
   }
 
   @IsTest
   static void permissionSetLetsAUserReadTheTier() {
-    User u = new User(
-      Alias = 'tier1',
-      Email = 'tier.user@example.com',
-      EmailEncodingKey = 'UTF-8',
-      LastName = 'TierUser',
-      LanguageLocaleKey = 'en_US',
-      LocaleSidKey = 'en_US',
-      ProfileId = [
-        SELECT Id
-        FROM Profile
-        WHERE Name = 'Standard User'
-        LIMIT 1
-      ]
-      .Id,
-      TimeZoneSidKey = 'UTC',
-      Username = 'tier.user.' + System.currentTimeMillis() + '@example.com'
-    );
-    insert u;
-    insert new PermissionSetAssignment(
-      AssigneeId = u.Id,
-      PermissionSetId = [
-        SELECT Id
-        FROM PermissionSet
-        WHERE Name = 'Account_Tier_Access'
-        LIMIT 1
-      ]
-      .Id
-    );
+    User testUser = getTestUser();
 
-    System.runAs(u) {
+    System.runAs(testUser) {
       Account acc = new Account(Name = 'Perm test', AnnualRevenue = 20000000);
       insert acc;
       Assert.areEqual(
