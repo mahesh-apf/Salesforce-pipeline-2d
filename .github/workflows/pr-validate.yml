@@ -150,7 +150,7 @@ jobs:
           while IFS= read -r -d '' f; do
             if [[ "$f" =~ \.(cls|trigger|flow-meta\.xml)$ ]]; then targets+=(--target "$f"); fi
           done < <(git diff --name-only -z --diff-filter=ACMRT HEAD^1 HEAD -- force-app)
-          if [ ${#targets[@]} -eq 0 ]; then echo "No Apex or Flow changes."; printf "### Salesforce Code Analyzer\n\nNo Apex or Flow changes in this PR.\n\n" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          if [ ${#targets[@]} -eq 0 ]; then echo "No Apex or Flow changes."; printf '%s\n' "### Salesforce Code Analyzer" "" "No Apex or Flow changes in this PR, so nothing was scanned and no code-analyzer-report artifact was produced." "" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           sf code-analyzer run --workspace . "${targets[@]}" --config-file code-analyzer.yml \
             --rule-selector pmd:SalesforceApexQualityRuleset --rule-selector flow:Recommended \
             --output-file "$RUNNER_TEMP/scan.json" --output-file "$RUNNER_TEMP/code-analyzer-report.html"
