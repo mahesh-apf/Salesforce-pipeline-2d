@@ -1,0 +1,56 @@
+name: Pipeline alerts
+
+# Reports the result of every deployment where people look: a comment on the merged PR and,
+# for a failure, a GitHub issue. Merging a PR only means the branch changed; the deployment
+# starts afterwards, so this closes the gap. workflow_run only fires from the default branch.
+on:
+  workflow_run:
+    workflows:
+      - Deploy to SIT
+      - Deploy to UAT (Practice for the pilot)
+      - Deploy to Production (manual)
+      - Certificate expiry check
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  report:
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      NAME: ${{ github.event.workflow_run.name }}
+      RESULT: ${{ github.event.workflow_run.conclusion }}
+      RUN_URL: ${{ github.event.workflow_run.html_url }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+    steps:
+      - name: Comment on the merged PR (SIT and UAT only)
+        if: github.event.workflow_run.event == 'push'
+        run: |
+          set -uo pipefail
+          for pr in $(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[].number'); do
+            if [ "$RESULT" = success ]; then msg="✅ **$NAME** finished: this change is deployed. [Run]($RUN_URL)"
+            else msg="❌ **$NAME** FAILED after the merge: this change is on \`$BRANCH\` but is NOT fully deployed. [Run]($RUN_URL)"; fi
+            gh pr comment "$pr" --repo "$REPO" --body "$msg" || echo "::warning::Could not comment on PR #$pr"
+          done
+      - name: Open, update or close the failure issue
+        run: |
+          set -uo pipefail
+          title="Pipeline failure: $NAME ($BRANCH)"
+          gh label create pipeline-failure --repo "$REPO" --color B60205 --description "A deployment or scheduled check failed" 2>/dev/null || true
+          existing=$(gh issue list --repo "$REPO" --label pipeline-failure --state open --search "\"$title\" in:title" --json number,title --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "$RESULT" = failure ]; then
+            body="Run: $RUN_URL"$'\n'"Commit: $SHA"$'\n'"Trigger: $EVENT"$'\n\n'"Open the run, read the failed step, fix it, then run the workflow again. This issue closes by itself when a later run succeeds."
+            if [ -n "$existing" ]; then gh issue comment "$existing" --repo "$REPO" --body "Failed again. $body"
+            else gh issue create --repo "$REPO" --label pipeline-failure --title "$title" --body "$body" || echo "::warning::Could not create the issue (are Issues enabled?)"; fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --repo "$REPO" --comment "Fixed: the latest run succeeded. $RUN_URL"
+          fi
